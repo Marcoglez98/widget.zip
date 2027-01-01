@@ -1,17 +1,22 @@
 name: Crear APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: unzip -o widget.zip
+      - run: echo "$CLAVE" | base64 -d > clave.p12 && test -s clave.p12
+        env:
+          CLAVE: ${{ secrets.CLAVE }}
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
       - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: WidgetOlas
-          path: app/build/outputs/apk/debug/app-debug.apk
+      - run: gh release create "v$GITHUB_RUN_NUMBER" app/build/outputs/apk/debug/app-debug.apk --title "Versión $GITHUB_RUN_NUMBER"
+        env:
+          GH_TOKEN: ${{ github.token }}
